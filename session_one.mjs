@@ -201,8 +201,21 @@ try {
       if (e && e.channelId) att.channelId = String(e.channelId);
       log(`attempt ${attempt} FAILED (${att.runSeconds.toFixed(1)}s, beforeOpen=${beforeOpenFired}):`, msg.slice(0, 300));
       if (/no live signed offer|MinerCapacityFullyReserved/.test(msg)) badMiners.add(pick.miner);
+      if (/outcome unknown/i.test(msg)) {
+        // Tx open tidak jelas mendarat atau tidak: cek nonce+saldo. Bila utuh
+        // persis seperti sebelum attempt, tx tidak mendarat — aman retry miner lain.
+        await sleep(15000);
+        const chk = await readState('reconcile');
+        if (chk.nonce === out.before.nonce && Math.abs(chk.freeFlop - out.before.freeFlop) < 1e-9 && chk.reservedFlop === 0) {
+          log(`attempt ${attempt}: outcome unknown tapi nonce/saldo utuh — tx tidak mendarat, retry miner lain`);
+          badMiners.add(pick.miner);
+          if (attempt < MAX_ATTEMPTS) { await sleep(5000); continue; }
+        }
+        log(`attempt ${attempt}: outcome unknown dan state berubah — stopping untuk rekonsiliasi manual`);
+        break;
+      }
       if (!RETRYABLE(msg, beforeOpenFired)) { log(`attempt ${attempt}: NOT retryable — stopping`); break; }
-      if (attempt < MAX_ATTEMPTS) await sleep(20000);
+      if (attempt < MAX_ATTEMPTS) await sleep(5000);
     }
   }
 
