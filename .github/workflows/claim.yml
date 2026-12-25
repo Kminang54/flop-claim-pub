@@ -1,0 +1,49 @@
+name: Flop claim starter
+
+on:
+  workflow_dispatch:
+    inputs:
+      wallets:
+        description: 'JSON list wallet, mis. [2,3,4]'
+        required: true
+        default: '[2]'
+
+permissions:
+  contents: read
+
+jobs:
+  claim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        wallet: ${{ fromJSON(inputs.wallets) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install deps
+        run: npm init -y >/dev/null 2>&1; npm install @polkadot/keyring@13.5.1 @polkadot/util-crypto@13.5.1 @polkadot/util@13.5.1
+      - name: Extract wallet
+        env:
+          FLOP_PASSPHRASE: ${{ secrets.FLOP_PASSPHRASE }}
+        run: |
+          printf '%s' "$FLOP_PASSPHRASE" > /tmp/pass.txt
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass file:/tmp/pass.txt -in wallets.tar.gz.enc -out /tmp/wallets.tar.gz
+          tar --no-same-owner -xzf /tmp/wallets.tar.gz flop-wallet-$(printf '%02d' ${{ matrix.wallet }}).txt.enc
+          rm -f /tmp/pass.txt /tmp/wallets.tar.gz
+      - name: Claim W${{ matrix.wallet }}
+        env:
+          WALLET_INDEX: ${{ matrix.wallet }}
+          FLOP_PASSPHRASE: ${{ secrets.FLOP_PASSPHRASE }}
+          FLOP_ATTEMPTS: '300'
+        run: node claim_one.mjs
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: result-w${{ matrix.wallet }}
+          path: result-w${{ matrix.wallet }}.json
