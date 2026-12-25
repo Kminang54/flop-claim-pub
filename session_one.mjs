@@ -108,6 +108,12 @@ try {
   log('W' + WALLET_INDEX + ':', signer.address);
 
   out.before = await readState('before');
+  if (out.before.freeFlop < ESCROW_FLOP + FEE_GATE_FLOP) {
+    log(`saldo ${out.before.freeFlop} < escrow+fee ${ESCROW_FLOP + FEE_GATE_FLOP} — skip sesi`);
+    out.status = 'skipped_low_balance';
+    fs.writeFileSync(`session-result-w${WALLET_INDEX}.json`, JSON.stringify(out, null, 2), { mode: 0o600 });
+    process.exit(0);
+  }
   api = await connectApi();
   client = FlopClient.fromApi(api, signer);
 
