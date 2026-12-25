@@ -79,7 +79,7 @@ async function pickMiner() {
     const o = r.offer;
     return o && o.modelHash === MODEL_HASH && o.precision === PRECISION && r.endpoint &&
       BigInt(o.minEscrow) > 0n && BigInt(o.minEscrow) <= BigInt(Math.round(ESCROW_FLOP * 1e6)) * 10n ** 12n &&
-      Number(o.expiry) > best + 30 && (r.capacity_free_slots === undefined || r.capacity_free_slots > 0) && !badMiners.has(o.miner);
+      Number(o.expiry) > best + 300 && (r.capacity_free_slots === undefined || r.capacity_free_slots >= 2) && !badMiners.has(o.miner);
   });
   rows.sort((a, b) => {
     const ea = Number(a.offer.expiry) - best, eb = Number(b.offer.expiry) - best;
@@ -149,7 +149,9 @@ try {
     if (!pick) { log(`attempt ${attempt}: no live offer <= ${ESCROW_FLOP} FLOP with free slots; wait 30s`); att.error = 'no_live_miner_pick'; await sleep(30000); continue; }
     att.pick = pick;
     log(`attempt ${attempt}: miner ${pick.miner.slice(0, 14)} endpoint ${pick.endpoint} minEscrow ${pick.minEscrowFlop} remaining ${pick.remaining} blocks freeSlots ${pick.freeSlots}`);
-    const escrowRaw = BigInt(Math.round(ESCROW_FLOP * 1e6)) * 10n ** 12n;
+    const escrowFlop = Math.min(ESCROW_FLOP, pick.minEscrowFlop + 0.05);
+    const escrowRaw = BigInt(Math.round(escrowFlop * 1e6)) * 10n ** 12n;
+    log(`attempt ${attempt}: escrow dipakai ${escrowFlop} FLOP (floor miner ${pick.minEscrowFlop} + 0.05)`);
     const tRun = Date.now();
     try {
       const result = await runDirectSession({
@@ -161,7 +163,7 @@ try {
         // decide on the actual fee amount.
         maxFeeMultiplierRaw: 500n * 10n ** 18n,
         maxTokens: MAX_TOKENS,
-        prompt: 'Write a detailed explanation of how proof-of-inference blockchains work, covering miners, validators, agents, escrow channels, and voucher rewards. Be thorough.',
+        prompt: ('Write a detailed technical explanation of how proof-of-inference blockchains work, covering miners, validators, agents, escrow channels, voucher rewards, settlement, and fee markets. '.repeat(30)) + 'Be thorough and structured with headings.',
         async beforeOpen(method, args) {
           beforeOpenFired = true;
           log(`attempt ${attempt} beforeOpen after ${((Date.now() - tRun) / 1000).toFixed(1)}s method=${method}`);
