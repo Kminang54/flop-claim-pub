@@ -35,18 +35,6 @@ jobs:
           node-version: 20
       - name: Install deps
         run: npm init -y >/dev/null 2>&1; npm install @flop-labs/sdk@0.18.0 @polkadot/api @polkadot/keyring@13.5.1 @polkadot/util-crypto@13.5.1 @polkadot/util@13.5.1
-      - name: Tip prioritas (nyalip antrean pool)
-        run: |
-          python3 - <<'PY'
-          p='node_modules/@flop-labs/sdk/dist/transaction-signer.js'
-          s=open(p).read()
-          s=s.replace("tx.signAndSend(account.address, { signer: account.signer }, callback)",
-                      "tx.signAndSend(account.address, { signer: account.signer, tip: '100000000000000000' }, callback)")
-          s=s.replace("tx.signAndSend(account, callback)",
-                      "tx.signAndSend(account, { tip: '100000000000000000' }, callback)")
-          open(p,'w').write(s)
-          print('tip patched')
-          PY
       - name: Extract wallet
         env:
           FLOP_PASSPHRASE: ${{ secrets.FLOP_PASSPHRASE }}
@@ -59,7 +47,7 @@ jobs:
         env:
           WALLET_INDEX: ${{ matrix.wallet }}
           FLOP_PASSPHRASE: ${{ secrets.FLOP_PASSPHRASE }}
-        run: node session_one.mjs ${{ inputs.escrow || '2' }} 1024 1.3 5
+        run: node session_one.mjs ${{ inputs.escrow || '2' }} 1024 1.3 2
       - name: Refill claim W${{ matrix.wallet }}
         if: always()
         continue-on-error: true
