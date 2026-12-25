@@ -163,7 +163,7 @@ try {
         // decide on the actual fee amount.
         maxFeeMultiplierRaw: 500n * 10n ** 18n,
         maxTokens: MAX_TOKENS,
-        prompt: ('Write a detailed technical explanation of how proof-of-inference blockchains work, covering miners, validators, agents, escrow channels, voucher rewards, settlement, and fee markets. '.repeat(30)) + 'Be thorough and structured with headings.',
+        prompt: ('Write a detailed technical explanation of how proof-of-inference blockchains work, covering miners, validators, agents, escrow channels, voucher rewards, settlement, and fee markets. '.repeat(300)) + ' Answer in one short sentence. /no_think',
         async beforeOpen(method, args) {
           beforeOpenFired = true;
           log(`attempt ${attempt} beforeOpen after ${((Date.now() - tRun) / 1000).toFixed(1)}s method=${method}`);
