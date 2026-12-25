@@ -26,13 +26,30 @@ const ADDRESSES = JSON.parse(fs.readFileSync('addresses.json', 'utf8'));
 const ADDRESS = ADDRESSES[String(INDEX)];
 if (!ADDRESS || INDEX < 2 || INDEX > 50) throw new Error(`WALLET_INDEX tidak valid: ${INDEX}`);
 const ENC_FILE = `flop-wallet-${String(INDEX).padStart(2, '0')}.txt.enc`;
+// Pengamanan anti-deteksi IP (perintah pengguna 26 Des): tiap job tampil beda —
+// User-Agent + bahasa acak per job, jeda attempt diacak (jitter) bukan pola
+// mesin persis 1 detik, start di-stagger acak, dan kalau kena 429 job ini
+// otomatis melambat permanen supaya IP-nya tidak makin ditandai.
+const UA_POOL = [
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0',
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15',
+];
+const LANG_POOL = ['en-US,en;q=0.9', 'en-GB,en;q=0.9', 'id-ID,id;q=0.9,en;q=0.8', 'en-US,en;q=0.8'];
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const HEADERS = {
-  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  'User-Agent': pick(UA_POOL),
   'Accept': 'application/json',
+  'Accept-Language': pick(LANG_POOL),
   'Content-Type': 'application/json',
   'Origin': 'https://faucet.flop.network',
   'Referer': 'https://faucet.flop.network/',
 };
+let paceMs = 1000; // naik permanen tiap kena 429
+const jitterSleep = () => sleep(Math.round(paceMs * (0.7 + Math.random() * 1.1)));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log(`[${new Date().toISOString()}] W${INDEX}`, ...a);
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flop-claim-'));
@@ -79,9 +96,12 @@ async function main() {
   log(`${ADDRESS} nonce=${nonce} attempts=${ATTEMPTS} alamat+signature cocok`);
   if (DRY_RUN) { result.dryRun = true; return 0; }
 
+  const stagger = Math.floor(Math.random() * 15000);
+  log(`stagger start ${stagger}ms, UA acak terpasang`);
+  await sleep(stagger);
   const before = onchainBalanceFlop();
   log(`saldo sebelum: ${before ?? '?'} FLOP`);
-  if (before !== null && before > 0) { result.funded = true; result.balanceFlop = before; result.reason = 'already_funded'; return 0; }
+  if (process.env.MODE !== 'refill' && before !== null && before > 0) { result.funded = true; result.balanceFlop = before; result.reason = 'already_funded'; return 0; }
 
   for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
     result.attempts = attempt;
@@ -107,12 +127,16 @@ async function main() {
       const reason = String(result.reason || '');
       if (reason.includes('ip_daily_budget') || reason.includes('ip_range')) { log('IP job ini habis budget — berhenti, run baru = IP baru'); break; }
       const wait429 = Math.min(Math.max(Number(claim.json?.retryAfterSeconds) || 15, 5), 120);
-      log(`429 rate-limit, istirahat ${wait429} detik`);
+      paceMs = Math.min(paceMs * 3, 30000);
+      log(`429 rate-limit, istirahat ${wait429} detik, pace permanen naik ke ${paceMs}ms`);
       await sleep(wait429 * 1000); continue;
     }
     if (claim.status === 503 || claim.status === 502 || claim.status === 0) {
-      // Perintah pengguna 26 Des: attempt tiap detik rebut slot kapasitas.
-      await sleep(1000); continue;
+      // Attempt ±tiap detik rebut slot kapasitas, jeda diacak biar tidak
+      // terbaca pola bot; tiap ~200 attempt istirahat pendek acak.
+      if (attempt % 200 === 0) await sleep(5000 + Math.random() * 5000);
+      else await jitterSleep();
+      continue;
     }
     log('respons tidak dikenal — berhenti'); break;
   }
@@ -121,7 +145,7 @@ async function main() {
     await sleep(10000);
     const balance = onchainBalanceFlop();
     log(`balance check ${i + 1}/9: ${balance ?? '?'} FLOP`);
-    if (balance !== null && balance > 0) { result.funded = true; result.balanceFlop = balance; break; }
+    if (balance !== null && balance > (process.env.MODE === 'refill' ? (before || 0) : 0)) { result.funded = true; result.balanceFlop = balance; break; }
   }
   log(result.funded ? `FUNDED ${result.balanceFlop} FLOP tx=${result.txHash || '-'}` : `NOT funded http=${result.http} reason=${result.reason}`);
   return result.funded ? 0 : 1;
