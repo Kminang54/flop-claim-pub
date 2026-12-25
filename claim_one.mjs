@@ -106,11 +106,13 @@ async function main() {
     if (claim.status === 429) {
       const reason = String(result.reason || '');
       if (reason.includes('ip_daily_budget') || reason.includes('ip_range')) { log('IP job ini habis budget — berhenti, run baru = IP baru'); break; }
-      await sleep(600000); continue;
+      const wait429 = Math.min(Math.max(Number(claim.json?.retryAfterSeconds) || 15, 5), 120);
+      log(`429 rate-limit, istirahat ${wait429} detik`);
+      await sleep(wait429 * 1000); continue;
     }
     if (claim.status === 503 || claim.status === 502 || claim.status === 0) {
-      const wait = Math.min((Number(claim.json?.retryAfterSeconds) || 30) + 5, 300);
-      await sleep(wait * 1000); continue;
+      // Perintah pengguna 26 Des: attempt tiap detik rebut slot kapasitas.
+      await sleep(1000); continue;
     }
     log('respons tidak dikenal — berhenti'); break;
   }
