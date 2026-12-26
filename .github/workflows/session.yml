@@ -47,7 +47,7 @@ jobs:
         env:
           WALLET_INDEX: ${{ matrix.wallet }}
           FLOP_PASSPHRASE: ${{ secrets.FLOP_PASSPHRASE }}
-        run: node session_one.mjs ${{ inputs.escrow || '2' }} 1024 1.3 2
+        run: node session_one.mjs ${{ inputs.escrow || '2' }} 1024 1.3 8
       - name: Refill claim W${{ matrix.wallet }}
         if: always()
         continue-on-error: true
