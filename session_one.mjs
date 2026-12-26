@@ -79,7 +79,7 @@ async function pickMiner() {
     const o = r.offer;
     return o && o.modelHash === MODEL_HASH && o.precision === PRECISION && r.endpoint &&
       BigInt(o.minEscrow) > 0n && BigInt(o.minEscrow) <= BigInt(Math.round(ESCROW_FLOP * 1e6)) * 10n ** 12n &&
-      Number(o.expiry) > best + 300 && (r.capacity_free_slots === undefined || r.capacity_free_slots >= 2) && !badMiners.has(o.miner);
+      Number(o.expiry) > best + 60 && (r.capacity_free_slots === undefined || r.capacity_free_slots >= 1) && !badMiners.has(o.miner);
   });
   rows.sort((a, b) => {
     const ea = Number(a.offer.expiry) - best, eb = Number(b.offer.expiry) - best;
