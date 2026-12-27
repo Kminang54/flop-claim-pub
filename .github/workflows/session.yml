@@ -4,9 +4,9 @@ name: Flop voucher session
 on:
   schedule:
     # 09:00 dan 21:00 WIB (UTC+7) — voucher 2x per hari per perintah pengguna 26 Des
-    - cron: '0 2 * * *'→ Runs at 02:00
+    - cron: '0 2 * * *'
 
-    - cron: '0 14 * * *'→ Runs at 14:00
+    - cron: '0 14 * * *'
 
   workflow_dispatch:
     inputs:
