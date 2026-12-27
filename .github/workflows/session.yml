@@ -1,10 +1,13 @@
 name: Flop voucher session
 
+
 on:
   schedule:
     # 09:00 dan 21:00 WIB (UTC+7) — voucher 2x per hari per perintah pengguna 26 Des
-    - cron: '0 2 * * *'
-    - cron: '0 14 * * *'
+    - cron: '0 2 * * *'→ Runs at 02:00
+
+    - cron: '0 14 * * *'→ Runs at 14:00
+
   workflow_dispatch:
     inputs:
       wallets:
@@ -16,8 +19,10 @@ on:
         required: true
         default: '2'
 
+
 permissions:
   contents: read
+
 
 jobs:
   session:
@@ -35,6 +40,12 @@ jobs:
           node-version: 20
       - name: Install deps
         run: npm init -y >/dev/null 2>&1; npm install @flop-labs/sdk@0.18.0 @polkadot/api @polkadot/keyring@13.5.1 @polkadot/util-crypto@13.5.1 @polkadot/util@13.5.1
+      - name: Patch tip prioritas 0,02 FLOP
+        run: |
+          f=node_modules/@flop-labs/sdk/dist/transaction-signer.js
+          sed -i "s/{ signer: account.signer }/{ signer: account.signer, tip: '20000000000000000' }/" $f
+          sed -i "s/tx.signAndSend(account, callback)/tx.signAndSend(account, { tip: '20000000000000000' }, callback)/" $f
+          grep -n tip $f
       - name: Extract wallet
         env:
           FLOP_PASSPHRASE: ${{ secrets.FLOP_PASSPHRASE }}
@@ -47,7 +58,7 @@ jobs:
         env:
           WALLET_INDEX: ${{ matrix.wallet }}
           FLOP_PASSPHRASE: ${{ secrets.FLOP_PASSPHRASE }}
-        run: node session_one.mjs ${{ inputs.escrow || '2' }} 1024 1.3 8
+        run: node session_one.mjs ${{ inputs.escrow || '2' }} 1024 1.3 4
       - name: Refill claim W${{ matrix.wallet }}
         if: always()
         continue-on-error: true
@@ -60,7 +71,3 @@ jobs:
         run: node claim_one.mjs
       - name: Upload result
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: session-result-w${{ matrix.wallet }}
-          path: session-result-w${{ matrix.wallet }}.json
