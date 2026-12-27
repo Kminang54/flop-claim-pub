@@ -146,7 +146,7 @@ try {
       log(`attempt ${attempt}: pickMiner failed:`, String(e).slice(0, 150));
       await sleep(20000); continue;
     }
-    if (!pick) { log(`attempt ${attempt}: no live offer <= ${ESCROW_FLOP} FLOP with free slots; wait 30s`); att.error = 'no_live_miner_pick'; await sleep(30000); continue; }
+    if (!pick) { log(`attempt ${attempt}: no live offer <= ${ESCROW_FLOP} FLOP with free slots; wait 120s`); att.error = 'no_live_miner_pick'; await sleep(120000); continue; }
     att.pick = pick;
     log(`attempt ${attempt}: miner ${pick.miner.slice(0, 14)} endpoint ${pick.endpoint} minEscrow ${pick.minEscrowFlop} remaining ${pick.remaining} blocks freeSlots ${pick.freeSlots}`);
     const escrowFlop = Math.min(ESCROW_FLOP, pick.minEscrowFlop + 0.05);
