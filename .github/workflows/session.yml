@@ -71,3 +71,9 @@ jobs:
         run: node claim_one.mjs
       - name: Upload result
         if: always()
+
+        uses: actions/upload-artifact@v4
+        with:
+          name: result-W${{ matrix.wallet }}
+          path: result.json
+          if-no-files-found: ignore
